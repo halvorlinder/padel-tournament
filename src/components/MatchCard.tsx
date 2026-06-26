@@ -208,12 +208,14 @@ function StepBtns({ value, set, max }: { value: number; set: (v: number) => void
     <div className="flex items-center gap-1">
       <button
         onClick={() => set(Math.max(0, value - 1))}
+        aria-label="decrease score"
         className="w-11 h-11 rounded-xl bg-white/10 text-2xl font-bold active:scale-90"
       >
         −
       </button>
       <button
         onClick={() => set(Math.min(max, value + 1))}
+        aria-label="increase score"
         className="w-11 h-11 rounded-xl bg-white/10 text-2xl font-bold active:scale-90"
       >
         +

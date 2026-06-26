@@ -105,7 +105,7 @@ export function Setup() {
         <p className="text-line/60 text-sm">Set it up in a few taps.</p>
       </header>
 
-      <div className="px-safe flex-1 pb-40">
+      <main className="px-safe flex-1 pb-40">
         {/* 1. Format */}
         <SectionTitle step={1}>Format</SectionTitle>
         <div className="grid grid-cols-2 gap-2">
@@ -336,7 +336,7 @@ export function Setup() {
           />
           <span className="underline cursor-pointer">Import a saved tournament</span>
         </label>
-      </div>
+      </main>
 
       {/* Sticky generate. pointer-events-none on the wrapper lets taps in the transparent
           gradient zone fall through to the content behind it; the bar itself re-enables them. */}
@@ -401,7 +401,7 @@ function PasteBox({ onImport }: { onImport: (text: string) => void }) {
         onChange={(e) => setText(e.target.value)}
         rows={4}
         placeholder={'One name per line.\nOptional gender: "Alice F", "Bob M"'}
-        className="w-full rounded-2xl bg-white/10 p-3 text-line placeholder:text-line/40 outline-none focus:ring-2 ring-[var(--color-ball)] text-sm"
+        className="w-full rounded-2xl bg-white/10 p-3 text-base text-line placeholder:text-line/40 outline-none focus:ring-2 ring-[var(--color-ball)]"
       />
       <Button variant="ghost" onClick={() => onImport(text)} className="w-full mt-1">
         Add these players
