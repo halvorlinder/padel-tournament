@@ -44,9 +44,30 @@ npm run build      # production build to dist/
 npm run gen:icons  # regenerate PWA icons from the SVG source
 ```
 
-## Deploy (free, Cloudflare Pages)
+## Live
 
-This is a static build (`dist/`), so any static host works. Recommended: **Cloudflare Pages**.
+Deployed (free) to GitHub Pages: **https://halvorlinder.github.io/padel-tournament/**
+On iPhone, open it in Safari → **Share → Add to Home Screen** to install it as an app.
+
+### Redeploy after changes
+
+The site is published from the `gh-pages` branch. To push a new build:
+
+```bash
+GITHUB_PAGES=true npm run build && touch dist/.nojekyll
+cd dist && git init -q && git checkout -q -b gh-pages && git add -A \
+  && git commit -qm Deploy \
+  && GH_TOKEN=$(gh auth token) git push -f \
+     https://github.com/halvorlinder/padel-tournament.git gh-pages
+```
+
+(To get CI auto-deploy on every push instead, re-add `.github/workflows/deploy.yml`
+once your GitHub token has the `workflow` scope: `gh auth refresh -s workflow`.)
+
+## Deploy elsewhere (e.g. Cloudflare Pages)
+
+This is a static build (`dist/`), so any static host works. The base path only switches to a
+subpath when `GITHUB_PAGES=true`, so a root host like **Cloudflare Pages** works as-is.
 
 ### Option A — Git-connected (auto-deploy on push)
 
