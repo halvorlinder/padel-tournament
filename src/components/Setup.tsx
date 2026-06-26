@@ -16,7 +16,7 @@ const FORMATS: Array<{ value: Format; name: string; desc: string; icon: string }
 
 const POINT_PRESETS = [16, 21, 24, 32]
 
-export function Setup() {
+export function Setup({ onClose }: { onClose?: () => void }) {
   const startTournament = useStore((s) => s.startTournament)
   const rememberRoster = useStore((s) => s.rememberRoster)
   const savedPlayers = useStore((s) => s.savedPlayers)
@@ -99,7 +99,15 @@ export function Setup() {
   return (
     <div className="min-h-full flex flex-col">
       <header className="pt-safe px-safe pb-2">
-        <h1 className="text-3xl font-extrabold tracking-tight mt-2">
+        {onClose && (
+          <button
+            onClick={onClose}
+            className="mt-1 -ml-1 min-h-[40px] pr-3 pl-1 rounded-xl text-line/70 font-semibold active:scale-95 flex items-center"
+          >
+            ‹ Tournaments
+          </button>
+        )}
+        <h1 className="text-3xl font-extrabold tracking-tight mt-1">
           <span className="text-[var(--color-ball)]">Padel</span> Tournament
         </h1>
         <p className="text-line/60 text-sm">Set it up in a few taps.</p>

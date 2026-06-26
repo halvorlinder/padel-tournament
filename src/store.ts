@@ -1,6 +1,6 @@
-// App state: the active tournament plus a saved roster, persisted to localStorage so a refresh
-// (or app relaunch from the home screen) never loses anything. A small snapshot stack powers undo,
-// which we use instead of confirm dialogs.
+// App state: a persisted collection of tournaments plus which one is open. Everything lives in
+// localStorage so a refresh (or relaunch from the home screen) never loses anything. A small
+// snapshot stack powers undo for the active tournament, used instead of confirm dialogs.
 
 import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
@@ -26,93 +26,148 @@ export interface Tournament {
 }
 
 interface AppState {
-  tournament: Tournament | null
+  tournaments: Tournament[]
+  activeId: string | null
   savedPlayers: Player[]
-  undoStack: string[] // JSON snapshots of `tournament`
+  undoStack: string[] // JSON snapshots of the active tournament
+
   startTournament: (t: Tournament) => void
+  openTournament: (id: string) => void
+  closeActive: () => void
+  deleteTournament: (id: string) => void
+  renameTournament: (id: string, name: string) => void
+
   setResult: (matchId: string, result: MatchResult | undefined) => void
   setKnockoutResult: (matchId: string, result: MatchResult | undefined) => void
   appendRound: (round: Round) => void
+
   rememberRoster: (players: Player[]) => void
-  endTournament: () => void
   loadTournament: (t: Tournament) => void
-  canUndo: () => boolean
   undo: () => void
 }
 
 const UNDO_LIMIT = 50
 
-function snapshot(state: AppState): string[] {
-  if (!state.tournament) return state.undoStack
-  const next = [...state.undoStack, JSON.stringify(state.tournament)]
-  return next.slice(-UNDO_LIMIT)
+/** Update the active tournament in place, snapshotting first for undo. */
+function mutateActive(
+  s: AppState,
+  fn: (t: Tournament) => Tournament,
+): Partial<AppState> {
+  const active = s.tournaments.find((t) => t.id === s.activeId)
+  if (!active) return s
+  const undoStack = [...s.undoStack, JSON.stringify(active)].slice(-UNDO_LIMIT)
+  const next = fn(active)
+  return {
+    tournaments: s.tournaments.map((t) => (t.id === next.id ? next : t)),
+    undoStack,
+  }
 }
 
 export const useStore = create<AppState>()(
   persist(
-    (set, get) => ({
-      tournament: null,
+    (set) => ({
+      tournaments: [],
+      activeId: null,
       savedPlayers: [],
       undoStack: [],
 
-      startTournament: (t) => set({ tournament: t, undoStack: [] }),
+      startTournament: (t) =>
+        set((s) => ({ tournaments: [t, ...s.tournaments], activeId: t.id, undoStack: [] })),
+
+      openTournament: (id) => set({ activeId: id, undoStack: [] }),
+
+      closeActive: () => set({ activeId: null, undoStack: [] }),
+
+      deleteTournament: (id) =>
+        set((s) => ({
+          tournaments: s.tournaments.filter((t) => t.id !== id),
+          activeId: s.activeId === id ? null : s.activeId,
+          undoStack: s.activeId === id ? [] : s.undoStack,
+        })),
+
+      renameTournament: (id, name) =>
+        set((s) => ({
+          tournaments: s.tournaments.map((t) => (t.id === id ? { ...t, name } : t)),
+        })),
 
       setResult: (matchId, result) =>
-        set((s) => {
-          if (!s.tournament) return s
-          const undoStack = snapshot(s)
-          const rounds = s.tournament.rounds.map((r) => ({
-            ...r,
-            matches: r.matches.map((m) => (m.id === matchId ? { ...m, result } : m)),
-          }))
-          return { tournament: { ...s.tournament, rounds }, undoStack }
-        }),
+        set((s) =>
+          mutateActive(s, (t) => ({
+            ...t,
+            rounds: t.rounds.map((r) => ({
+              ...r,
+              matches: r.matches.map((m) => (m.id === matchId ? { ...m, result } : m)),
+            })),
+          })),
+        ),
 
       setKnockoutResult: (matchId, result) =>
-        set((s) => {
-          if (!s.tournament?.knockout) return s
-          const undoStack = snapshot(s)
-          const ko: Knockout = {
-            ...s.tournament.knockout,
-            matches: s.tournament.knockout.matches.map((m) =>
-              m.id === matchId ? { ...m, result } : m,
-            ),
-          }
-          recomputeKnockout(ko)
-          return { tournament: { ...s.tournament, knockout: ko }, undoStack }
-        }),
+        set((s) =>
+          mutateActive(s, (t) => {
+            if (!t.knockout) return t
+            const ko: Knockout = {
+              ...t.knockout,
+              matches: t.knockout.matches.map((m) => (m.id === matchId ? { ...m, result } : m)),
+            }
+            recomputeKnockout(ko)
+            return { ...t, knockout: ko }
+          }),
+        ),
 
       appendRound: (round) =>
-        set((s) => {
-          if (!s.tournament) return s
-          const undoStack = snapshot(s)
-          return {
-            tournament: { ...s.tournament, rounds: [...s.tournament.rounds, round] },
-            undoStack,
-          }
-        }),
+        set((s) => mutateActive(s, (t) => ({ ...t, rounds: [...t.rounds, round] }))),
 
       rememberRoster: (players) => set({ savedPlayers: players }),
 
-      endTournament: () => set({ tournament: null, undoStack: [] }),
-
-      loadTournament: (t) => set({ tournament: t, undoStack: [] }),
-
-      canUndo: () => get().undoStack.length > 0,
+      loadTournament: (t) =>
+        set((s) => {
+          // Replace if an import with the same id already exists, else prepend.
+          const exists = s.tournaments.some((x) => x.id === t.id)
+          return {
+            tournaments: exists
+              ? s.tournaments.map((x) => (x.id === t.id ? t : x))
+              : [t, ...s.tournaments],
+            activeId: t.id,
+            undoStack: [],
+          }
+        }),
 
       undo: () =>
         set((s) => {
           if (s.undoStack.length === 0) return s
-          const prev = s.undoStack[s.undoStack.length - 1]
+          const prev = JSON.parse(s.undoStack[s.undoStack.length - 1]) as Tournament
           return {
-            tournament: JSON.parse(prev) as Tournament,
+            tournaments: s.tournaments.map((t) => (t.id === prev.id ? prev : t)),
             undoStack: s.undoStack.slice(0, -1),
           }
         }),
     }),
     {
       name: 'padel-tournament',
-      partialize: (s) => ({ tournament: s.tournament, savedPlayers: s.savedPlayers }),
+      version: 1,
+      partialize: (s) => ({
+        tournaments: s.tournaments,
+        activeId: s.activeId,
+        savedPlayers: s.savedPlayers,
+      }),
+      // v0 stored a single `tournament`; fold it into the new collection.
+      migrate: (persisted: unknown, version: number) => {
+        const p = (persisted ?? {}) as Record<string, unknown>
+        if (version === 0) {
+          const old = p.tournament as Tournament | null | undefined
+          return {
+            tournaments: old ? [old] : [],
+            activeId: old?.id ?? null,
+            savedPlayers: (p.savedPlayers as Player[]) ?? [],
+          }
+        }
+        return p
+      },
     },
   ),
 )
+
+/** The currently open tournament, or null on the home list. */
+export function useActiveTournament(): Tournament | null {
+  return useStore((s) => s.tournaments.find((t) => t.id === s.activeId) ?? null)
+}

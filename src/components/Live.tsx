@@ -5,17 +5,23 @@ import type { MatchResult, Player, Round } from '../engine/types'
 import type { Tournament } from '../store'
 import { exportTournament } from '../lib/io'
 import { cx } from '../lib/util'
-import { useStore } from '../store'
+import { useActiveTournament, useStore } from '../store'
 import { Bracket } from './Bracket'
 import { MatchCard } from './MatchCard'
 import { Standings } from './Standings'
 
 export function Live() {
-  const t = useStore((s) => s.tournament)!
+  const t = useActiveTournament()
+  if (!t) return null
+  return <LiveInner t={t} />
+}
+
+function LiveInner({ t }: { t: Tournament }) {
   const setResult = useStore((s) => s.setResult)
   const setKnockoutResult = useStore((s) => s.setKnockoutResult)
   const appendRound = useStore((s) => s.appendRound)
-  const endTournament = useStore((s) => s.endTournament)
+  const closeActive = useStore((s) => s.closeActive)
+  const deleteTournament = useStore((s) => s.deleteTournament)
   const undo = useStore((s) => s.undo)
   const undoStack = useStore((s) => s.undoStack)
 
@@ -55,6 +61,13 @@ export function Live() {
     <div className="min-h-full flex flex-col">
       <header className="pt-safe px-safe pb-2 sticky top-0 z-20 bg-court/95 backdrop-blur">
         <div className="flex items-center gap-2 mt-1">
+          <button
+            onClick={closeActive}
+            className="w-10 h-10 -ml-1 rounded-xl bg-white/10 text-xl font-bold active:scale-95 flex items-center justify-center flex-shrink-0"
+            aria-label="back to tournaments"
+          >
+            ‹
+          </button>
           <div className="flex-1 min-w-0">
             <h1 className="text-xl font-extrabold truncate">{t.name}</h1>
             <p className="text-line/50 text-xs capitalize">
@@ -84,6 +97,13 @@ export function Live() {
                 <div className="absolute right-0 mt-1 z-20 w-44 rounded-2xl bg-court border border-white/15 shadow-xl overflow-hidden">
                   <MenuItem
                     onClick={() => {
+                      closeActive()
+                    }}
+                  >
+                    ‹ All tournaments
+                  </MenuItem>
+                  <MenuItem
+                    onClick={() => {
                       exportTournament(t)
                       setMenu(false)
                     }}
@@ -94,10 +114,10 @@ export function Live() {
                     danger
                     onClick={() => {
                       setMenu(false)
-                      endTournament()
+                      deleteTournament(t.id)
                     }}
                   >
-                    ✦ New tournament
+                    🗑 Delete tournament
                   </MenuItem>
                 </div>
               </>
